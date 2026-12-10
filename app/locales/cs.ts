@@ -1,33 +1,12 @@
 import { SubmitKey } from "../store/config";
 import type { PartialLocaleType } from "./index";
 import { getClientConfig } from "../config/client";
-import { SAAS_CHAT_UTM_URL } from "@/app/constant";
 const isApp = !!getClientConfig()?.isApp;
 
 const cs: PartialLocaleType = {
   WIP: "V přípravě...",
   Error: {
-    Unauthorized: isApp
-      ? `😆 Rozhovor narazil na nějaké problémy, nebojte se:
-    \\ 1️⃣ Pokud chcete začít bez konfigurace, [klikněte sem pro okamžitý začátek chatu 🚀](${SAAS_CHAT_UTM_URL})
-    \\ 2️⃣ Pokud chcete využít své vlastní zdroje OpenAI, klikněte [sem](/#/settings) a upravte nastavení ⚙️`
-      : `😆 Rozhovor narazil na nějaké problémy, nebojte se:
-    \ 1️⃣ Pokud chcete začít bez konfigurace, [klikněte sem pro okamžitý začátek chatu 🚀](${SAAS_CHAT_UTM_URL})
-    \ 2️⃣ Pokud používáte verzi soukromého nasazení, klikněte [sem](/#/auth) a zadejte přístupový klíč 🔑
-    \ 3️⃣ Pokud chcete využít své vlastní zdroje OpenAI, klikněte [sem](/#/settings) a upravte nastavení ⚙️
- `,
-  },
-  Auth: {
-    Title: "Potřebné heslo",
-    Tips: "Administrátor povolil ověření heslem, prosím zadejte přístupový kód níže",
-    SubTips: "nebo zadejte svůj OpenAI nebo Google API klíč",
-    Input: "Zadejte přístupový kód zde",
-    Confirm: "Potvrdit",
-    Later: "Později",
-    Return: "Návrat",
-    SaasTips: "Konfigurace je příliš složitá, chci okamžitě začít používat",
-    TopTips:
-      "🥳 Uvítací nabídka NextChat AI, okamžitě odemkněte nejnovější velké modely",
+    Unauthorized: "Please check your API key and network settings.",
   },
   ChatItem: {
     ChatItemCount: (count: number) => `${count} konverzací`,
@@ -294,13 +273,6 @@ const cs: PartialLocaleType = {
     },
 
     Access: {
-      SaasStart: {
-        Title: "Použití NextChat AI",
-        Label: "(Nejlepší nákladově efektivní řešení)",
-        SubTitle:
-          "Oficiálně udržováno NextChat, připraveno k použití bez konfigurace, podporuje nejnovější velké modely",
-        ChatNow: "Začněte chatovat nyní",
-      },
 
       AccessCode: {
         Title: "Přístupový kód",

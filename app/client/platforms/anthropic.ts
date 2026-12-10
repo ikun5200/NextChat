@@ -1,13 +1,11 @@
-import { Anthropic, ApiPath } from "@/app/constant";
+import { Anthropic } from "@/app/constant";
 import { ChatOptions, getHeaders, LLMApi, SpeechOptions } from "../api";
 import {
   useAccessStore,
   useAppConfig,
   useChatStore,
-  usePluginStore,
   ChatMessageTool,
 } from "@/app/store";
-import { getClientConfig } from "@/app/config/client";
 import { ANTHROPIC_BASE_URL } from "@/app/constant";
 import { getMessageTextContent, isVisionModel } from "@/app/utils";
 import { preProcessImageContent, stream } from "@/app/utils/chat";
@@ -198,25 +196,17 @@ export class ClaudeApi implements LLMApi {
 
     if (shouldStream) {
       let index = -1;
-      const [tools, funcs] = usePluginStore
-        .getState()
-        .getAsTools(
-          useChatStore.getState().currentSession().mask?.plugin || [],
-        );
       return stream(
         path,
         requestBody,
         {
           ...getHeaders(),
           "anthropic-version": accessStore.anthropicApiVersion,
+          "anthropic-dangerous-direct-browser-access": "true",
         },
         // @ts-ignore
-        tools.map((tool) => ({
-          name: tool?.function?.name,
-          description: tool?.function?.description,
-          input_schema: tool?.function?.parameters,
-        })),
-        funcs,
+        [],
+        {},
         controller,
         // parseSSE
         (text: string, runTools: ChatMessageTool[]) => {
@@ -320,6 +310,7 @@ export class ClaudeApi implements LLMApi {
         headers: {
           ...getHeaders(), // get common headers
           "anthropic-version": accessStore.anthropicApiVersion,
+          "anthropic-dangerous-direct-browser-access": "true",
           // do not send `anthropicApiKey` in browser!!!
           // Authorization: getAuthKey(accessStore.anthropicApiKey),
         },
@@ -397,9 +388,8 @@ export class ClaudeApi implements LLMApi {
 
     // if endpoint is empty, use default endpoint
     if (baseUrl.trim().length === 0) {
-      const isApp = !!getClientConfig()?.isApp;
 
-      baseUrl = isApp ? ANTHROPIC_BASE_URL : ApiPath.Anthropic;
+      baseUrl = ANTHROPIC_BASE_URL;
     }
 
     if (!baseUrl.startsWith("http") && !baseUrl.startsWith("/api")) {

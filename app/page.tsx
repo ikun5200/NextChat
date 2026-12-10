@@ -1,18 +1,10 @@
-import { Analytics } from "@vercel/analytics/react";
 import { Home } from "./components/home";
-import { getServerSideConfig } from "./config/server";
+import { PasswordGate } from "./components/password-gate";
 
-const serverConfig = getServerSideConfig();
-
-export default async function App() {
+export default function App() {
   return (
-    <>
+    <PasswordGate>
       <Home />
-      {serverConfig?.isVercel && (
-        <>
-          <Analytics />
-        </>
-      )}
-    </>
+    </PasswordGate>
   );
 }

@@ -1,33 +1,12 @@
 import { SubmitKey } from "../store/config";
 import { PartialLocaleType } from "../locales/index";
 import { getClientConfig } from "../config/client";
-import { SAAS_CHAT_UTM_URL } from "@/app/constant";
 const isApp = !!getClientConfig()?.isApp;
 
 const pt: PartialLocaleType = {
   WIP: "Em breve...",
   Error: {
-    Unauthorized: isApp
-      ? `😆 A conversa encontrou alguns problemas, não se preocupe:
-   \\ 1️⃣ Se você quiser começar sem configuração, [clique aqui para começar a conversar imediatamente 🚀](${SAAS_CHAT_UTM_URL})
-   \\ 2️⃣ Se você deseja usar seus próprios recursos OpenAI, clique [aqui](/#/settings) para modificar as configurações ⚙️`
-      : `😆 A conversa encontrou alguns problemas, não se preocupe:
-   \ 1️⃣ Se você quiser começar sem configuração, [clique aqui para começar a conversar imediatamente 🚀](${SAAS_CHAT_UTM_URL})
-   \ 2️⃣ Se você estiver usando uma versão de implantação privada, clique [aqui](/#/auth) para inserir a chave de acesso 🔑
-   \ 3️⃣ Se você deseja usar seus próprios recursos OpenAI, clique [aqui](/#/settings) para modificar as configurações ⚙️
-`,
-  },
-  Auth: {
-    Title: "Necessário Código de Acesso",
-    Tips: "Por favor, insira o código de acesso abaixo",
-    SubTips: "Ou insira sua Chave API OpenAI",
-    Input: "código de acesso",
-    Confirm: "Confirmar",
-    Later: "Depois",
-    Return: "Voltar",
-    SaasTips: "A configuração é muito complicada, quero usá-la imediatamente",
-    TopTips:
-      "🥳 Oferta de Lançamento do NextChat AI, desbloqueie os mais recentes grandes modelos agora",
+    Unauthorized: "Please check your API key and network settings.",
   },
   ChatItem: {
     ChatItemCount: (count: number) => `${count} mensagens`,
@@ -291,13 +270,6 @@ const pt: PartialLocaleType = {
       NoAccess: "Insira a Chave API para verificar o saldo",
     },
     Access: {
-      SaasStart: {
-        Title: "Usar NextChat AI",
-        Label: "(A solução mais econômica)",
-        SubTitle:
-          "Mantido oficialmente pelo NextChat, pronto para uso sem configuração, suporta os mais recentes grandes modelos",
-        ChatNow: "Conversar agora",
-      },
 
       AccessCode: {
         Title: "Código de Acesso",
