@@ -2,7 +2,6 @@ import {
   GoogleSafetySettingsThreshold,
   ServiceProvider,
   StoreKey,
-  ApiPath,
   OPENAI_BASE_URL,
   ANTHROPIC_BASE_URL,
   GEMINI_BASE_URL,
@@ -11,7 +10,6 @@ import {
   ALIBABA_BASE_URL,
   TENCENT_BASE_URL,
   MOONSHOT_BASE_URL,
-  STABILITY_BASE_URL,
   IFLYTEK_BASE_URL,
   DEEPSEEK_BASE_URL,
   XAI_BASE_URL,
@@ -19,58 +17,24 @@ import {
   SILICONFLOW_BASE_URL,
   AI302_BASE_URL,
 } from "../constant";
-import { getHeaders } from "../client/api";
-import { getClientConfig } from "../config/client";
 import { createPersistStore } from "../utils/store";
 import { ensure } from "../utils/clone";
-import { DEFAULT_CONFIG } from "./config";
-import { getModelProvider } from "../utils/model";
 
-let fetchState = 0; // 0 not fetch, 1 fetching, 2 done
-
-const isApp = getClientConfig()?.buildMode === "export";
-
-const DEFAULT_OPENAI_URL = isApp ? OPENAI_BASE_URL : ApiPath.OpenAI;
-
-const DEFAULT_GOOGLE_URL = isApp ? GEMINI_BASE_URL : ApiPath.Google;
-
-const DEFAULT_ANTHROPIC_URL = isApp ? ANTHROPIC_BASE_URL : ApiPath.Anthropic;
-
-const DEFAULT_BAIDU_URL = isApp ? BAIDU_BASE_URL : ApiPath.Baidu;
-
-const DEFAULT_BYTEDANCE_URL = isApp ? BYTEDANCE_BASE_URL : ApiPath.ByteDance;
-
-const DEFAULT_ALIBABA_URL = isApp ? ALIBABA_BASE_URL : ApiPath.Alibaba;
-
-const DEFAULT_TENCENT_URL = isApp ? TENCENT_BASE_URL : ApiPath.Tencent;
-
-const DEFAULT_MOONSHOT_URL = isApp ? MOONSHOT_BASE_URL : ApiPath.Moonshot;
-
-const DEFAULT_STABILITY_URL = isApp ? STABILITY_BASE_URL : ApiPath.Stability;
-
-const DEFAULT_IFLYTEK_URL = isApp ? IFLYTEK_BASE_URL : ApiPath.Iflytek;
-
-const DEFAULT_DEEPSEEK_URL = isApp ? DEEPSEEK_BASE_URL : ApiPath.DeepSeek;
-
-const DEFAULT_XAI_URL = isApp ? XAI_BASE_URL : ApiPath.XAI;
-
-const DEFAULT_CHATGLM_URL = isApp ? CHATGLM_BASE_URL : ApiPath.ChatGLM;
-
-const DEFAULT_SILICONFLOW_URL = isApp
-  ? SILICONFLOW_BASE_URL
-  : ApiPath.SiliconFlow;
-
-const DEFAULT_AI302_URL = isApp ? AI302_BASE_URL : ApiPath["302.AI"];
+const DEFAULT_OPENAI_URL =
+  process.env.NEXT_PUBLIC_OPENAI_BASE_URL || OPENAI_BASE_URL;
+const DEFAULT_OPENAI_API_KEY =
+  process.env.NEXT_PUBLIC_OPENAI_API_KEY || "";
+const DEFAULT_MODEL =
+  process.env.NEXT_PUBLIC_DEFAULT_MODEL || "cn:deepseek-v4.1-flash";
 
 const DEFAULT_ACCESS_STATE = {
-  accessCode: "",
-  useCustomConfig: false,
+  useCustomConfig: true,
 
   provider: ServiceProvider.OpenAI,
 
   // openai
   openaiUrl: DEFAULT_OPENAI_URL,
-  openaiApiKey: "",
+  openaiApiKey: DEFAULT_OPENAI_API_KEY,
 
   // azure
   azureUrl: "",
@@ -78,98 +42,79 @@ const DEFAULT_ACCESS_STATE = {
   azureApiVersion: "2023-08-01-preview",
 
   // google ai studio
-  googleUrl: DEFAULT_GOOGLE_URL,
+  googleUrl: GEMINI_BASE_URL,
   googleApiKey: "",
   googleApiVersion: "v1",
   googleSafetySettings: GoogleSafetySettingsThreshold.BLOCK_ONLY_HIGH,
 
   // anthropic
-  anthropicUrl: DEFAULT_ANTHROPIC_URL,
+  anthropicUrl: ANTHROPIC_BASE_URL,
   anthropicApiKey: "",
   anthropicApiVersion: "2023-06-01",
 
   // baidu
-  baiduUrl: DEFAULT_BAIDU_URL,
+  baiduUrl: BAIDU_BASE_URL,
   baiduApiKey: "",
   baiduSecretKey: "",
 
   // bytedance
-  bytedanceUrl: DEFAULT_BYTEDANCE_URL,
+  bytedanceUrl: BYTEDANCE_BASE_URL,
   bytedanceApiKey: "",
 
   // alibaba
-  alibabaUrl: DEFAULT_ALIBABA_URL,
+  alibabaUrl: ALIBABA_BASE_URL,
   alibabaApiKey: "",
 
   // moonshot
-  moonshotUrl: DEFAULT_MOONSHOT_URL,
+  moonshotUrl: MOONSHOT_BASE_URL,
   moonshotApiKey: "",
 
-  //stability
-  stabilityUrl: DEFAULT_STABILITY_URL,
-  stabilityApiKey: "",
-
   // tencent
-  tencentUrl: DEFAULT_TENCENT_URL,
+  tencentUrl: TENCENT_BASE_URL,
   tencentSecretKey: "",
   tencentSecretId: "",
 
   // iflytek
-  iflytekUrl: DEFAULT_IFLYTEK_URL,
+  iflytekUrl: IFLYTEK_BASE_URL,
   iflytekApiKey: "",
   iflytekApiSecret: "",
 
   // deepseek
-  deepseekUrl: DEFAULT_DEEPSEEK_URL,
+  deepseekUrl: DEEPSEEK_BASE_URL,
   deepseekApiKey: "",
 
   // xai
-  xaiUrl: DEFAULT_XAI_URL,
+  xaiUrl: XAI_BASE_URL,
   xaiApiKey: "",
 
   // chatglm
-  chatglmUrl: DEFAULT_CHATGLM_URL,
+  chatglmUrl: CHATGLM_BASE_URL,
   chatglmApiKey: "",
 
   // siliconflow
-  siliconflowUrl: DEFAULT_SILICONFLOW_URL,
+  siliconflowUrl: SILICONFLOW_BASE_URL,
   siliconflowApiKey: "",
 
   // 302.AI
-  ai302Url: DEFAULT_AI302_URL,
+  ai302Url: AI302_BASE_URL,
   ai302ApiKey: "",
 
-  // server config
-  needCode: true,
+  // model list controls (formerly server-provided)
   hideUserApiKey: false,
   hideBalanceQuery: false,
   disableGPT4: false,
   disableFastLink: false,
   customModels: "",
-  defaultModel: "",
+  defaultModel: DEFAULT_MODEL,
   visionModels: "",
-
-  // tts config
-  edgeTTSVoiceName: "zh-CN-YunxiNeural",
 };
 
 export const useAccessStore = createPersistStore(
   { ...DEFAULT_ACCESS_STATE },
 
   (set, get) => ({
-    enabledAccessControl() {
-      this.fetch();
-
-      return get().needCode;
-    },
     getVisionModels() {
-      this.fetch();
       return get().visionModels;
-    },
-    edgeVoiceName() {
-      this.fetch();
-
-      return get().edgeTTSVoiceName;
     },
 
     isValidOpenAI() {
@@ -226,78 +171,44 @@ export const useAccessStore = createPersistStore(
       return ensure(get(), ["siliconflowApiKey"]);
     },
 
+    // The static build has no access-code gate; API keys are checked by the
+    // providers themselves. Keep this helper so callers don't need branching.
     isAuthorized() {
-      this.fetch();
-
-      // has token or has code or disabled access control
-      return (
-        this.isValidOpenAI() ||
-        this.isValidAzure() ||
-        this.isValidGoogle() ||
-        this.isValidAnthropic() ||
-        this.isValidBaidu() ||
-        this.isValidByteDance() ||
-        this.isValidAlibaba() ||
-        this.isValidTencent() ||
-        this.isValidMoonshot() ||
-        this.isValidIflytek() ||
-        this.isValidDeepSeek() ||
-        this.isValidXAI() ||
-        this.isValidChatGLM() ||
-        this.isValidSiliconFlow() ||
-        !this.enabledAccessControl() ||
-        (this.enabledAccessControl() && ensure(get(), ["accessCode"]))
-      );
-    },
-    fetch() {
-      if (fetchState > 0 || getClientConfig()?.buildMode === "export") return;
-      fetchState = 1;
-      fetch("/api/config", {
-        method: "post",
-        body: null,
-        headers: {
-          ...getHeaders(),
-        },
-      })
-        .then((res) => res.json())
-        .then((res) => {
-          const defaultModel = res.defaultModel ?? "";
-          if (defaultModel !== "") {
-            const [model, providerName] = getModelProvider(defaultModel);
-            DEFAULT_CONFIG.modelConfig.model = model;
-            DEFAULT_CONFIG.modelConfig.providerName = providerName as any;
-          }
-
-          return res;
-        })
-        .then((res: DangerConfig) => {
-          console.log("[Config] got config from server", res);
-          set(() => ({ ...res }));
-        })
-        .catch(() => {
-          console.error("[Config] failed to fetch config");
-        })
-        .finally(() => {
-          fetchState = 2;
-        });
+      return true;
     },
   }),
   {
     name: StoreKey.Access,
-    version: 2,
+    version: 3,
     migrate(persistedState, version) {
+      const state = persistedState as Record<string, any>;
+
       if (version < 2) {
-        const state = persistedState as {
-          token: string;
-          openaiApiKey: string;
-          azureApiVersion: string;
-          googleApiKey: string;
-        };
         state.openaiApiKey = state.token;
         state.azureApiVersion = "2023-08-01-preview";
       }
 
-      return persistedState as any;
+      if (version < 3) {
+        // Older builds stored relative proxy endpoints such as `/api/openai`.
+        // They no longer exist, so fall back to the direct provider URLs.
+        const defaults = DEFAULT_ACCESS_STATE as Record<string, any>;
+        for (const key of Object.keys(defaults)) {
+          if (!key.endsWith("Url")) continue;
+          if (!state[key] || String(state[key]).startsWith("/api/")) {
+            state[key] = defaults[key];
+          }
+        }
+        delete state.accessCode;
+        delete state.needCode;
+        delete state.stabilityUrl;
+        delete state.stabilityApiKey;
+        delete state.edgeTTSVoiceName;
+        if (state.provider === "Stability") {
+          state.provider = ServiceProvider.OpenAI;
+        }
+      }
+
+      return state as any;
     },
   },
 );
