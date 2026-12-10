@@ -8,23 +8,15 @@ COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile
 
 COPY . .
-
-ARG NEXT_PUBLIC_OPENAI_BASE_URL
-ARG NEXT_PUBLIC_OPENAI_API_KEY
-ARG NEXT_PUBLIC_PAGE_PASSWORD
-ARG NEXT_PUBLIC_DEFAULT_MODEL
-
-ENV NEXT_PUBLIC_OPENAI_BASE_URL=$NEXT_PUBLIC_OPENAI_BASE_URL \
-    NEXT_PUBLIC_OPENAI_API_KEY=$NEXT_PUBLIC_OPENAI_API_KEY \
-    NEXT_PUBLIC_PAGE_PASSWORD=$NEXT_PUBLIC_PAGE_PASSWORD \
-    NEXT_PUBLIC_DEFAULT_MODEL=$NEXT_PUBLIC_DEFAULT_MODEL
-
 RUN yarn build
 
 FROM nginx:alpine
 
 COPY --from=builder /app/out /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
 EXPOSE 80
 
-CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["/docker-entrypoint.sh"]

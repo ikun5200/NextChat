@@ -45,10 +45,5 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            NEXT_PUBLIC_OPENAI_BASE_URL=${{ secrets.NEXT_PUBLIC_OPENAI_BASE_URL }}
-            NEXT_PUBLIC_OPENAI_API_KEY=${{ secrets.NEXT_PUBLIC_OPENAI_API_KEY }}
-            NEXT_PUBLIC_PAGE_PASSWORD=${{ secrets.NEXT_PUBLIC_PAGE_PASSWORD }}
-            NEXT_PUBLIC_DEFAULT_MODEL=cn:deepseek-v4.1-flash
           cache-from: type=gha
           cache-to: type=gha,mode=max
