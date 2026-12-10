@@ -54,6 +54,21 @@ yarn build        # 输出到 ./out
 yarn serve        # 本地预览 ./out（http://localhost:3000）
 ```
 
+## 环境变量
+
+和原版 NextChat 一样，支持用环境变量配置 API Key、接口地址、访问密码和默认模型：
+
+| 变量 | 说明 | 示例 |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | OpenAI 兼容接口的 Key | `sk-xxxx` |
+| `OPENAI_BASE_URL` / `BASE_URL` | 接口地址 | `http://your-api:46821` |
+| `CODE` | 网页访问密码（多个用逗号分隔时取第一个） | `your-password` |
+| `DEFAULT_MODEL` | 默认模型 | `cn:deepseek-v4.1-flash` |
+
+Docker 容器启动时会读取这些变量，生成 `/config.json` 运行时配置，因此**修改配置不需要重新构建镜像**。镜像本身不包含 Key 和密码。
+
+> 注意：这是纯前端应用，浏览器仍然需要拿到配置才能直接请求 API。也就是说，能打开网页的人仍然可以从页面 JS / `config.json` 中拿到 Key。网页密码只是前端访问遮罩，不是服务端鉴权。如果需要 Key 完全不暴露给浏览器，必须加服务端代理。
+
 ## 部署
 
 仅保留 Docker 和 Vercel 两种部署方式。
@@ -62,35 +77,49 @@ yarn serve        # 本地预览 ./out（http://localhost:3000）
 
 ```bash
 docker build -t nextchat .
-docker run -d -p 3000:80 --name nextchat nextchat
+docker run -d -p 3000:80 --name nextchat \
+  -e OPENAI_API_KEY=sk-xxxx \
+  -e OPENAI_BASE_URL=http://your-api:46821 \
+  -e CODE=your-password \
+  -e DEFAULT_MODEL=cn:deepseek-v4.1-flash \
+  nextchat
 ```
 
 或者使用 docker compose：
 
-```bash
-docker compose up -d --build
+```yaml
+services:
+  nextchat:
+    image: ghcr.io/ikun5200/nextchat:latest
+    ports:
+      - "31234:80"
+    environment:
+      OPENAI_API_KEY: sk-xxxx
+      OPENAI_BASE_URL: http://your-api:46821
+      CODE: "your-password"
+      DEFAULT_MODEL: cn:deepseek-v4.1-flash
+    restart: unless-stopped
 ```
 
-镜像使用多阶段构建：Node 阶段执行 `yarn build`，最终由 nginx 提供 `out/` 静态文件。
+```bash
+docker compose up -d
+```
+
+镜像使用多阶段构建：Node 阶段执行 `yarn build`，最终由 nginx 提供 `out/` 静态文件；启动脚本把环境变量写入 `config.json`。
 
 ### Vercel
 
 1. 在 Vercel 导入本仓库。
-2. Framework Preset 选择 **Other**（或保持自动识别）。
+2. Framework Preset 选择 **Other**。
 3. Build Command 填 `yarn build`，Output Directory 填 `out`。
-4. 部署即可。
+4. 在 Vercel 项目的 Environment Variables 里配置上面的 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`CODE`、`DEFAULT_MODEL`。
+5. 部署即可。
 
-仓库中的 `vercel.json` 已经写好了上述配置，通常直接导入即可。
+Vercel 是构建时读取这些变量并写入静态产物；修改后需要重新部署。仓库中的 `vercel.json` 已经写好了构建配置。
 
 ## 配置
 
-打开 **设置 → API Key / Endpoint**，填写对应 Provider 的 Key；也可以自定义 Base URL（用于代理或 OpenAI 兼容网关）。
-
-注意：
-
-- Key 只保存在浏览器里。这是纯前端 BYOK 形态的固有限制——能访问该浏览器配置的人就能读到 Key。
-- 浏览器直连受各家 API 的 CORS 策略影响。OpenAI、Anthropic（应用会发送 `anthropic-dangerous-direct-browser-access: true`）、Gemini 以及多数 OpenAI 兼容服务通常可以直连；百度、腾讯、讯飞可能被 CORS 拦截，此时请把它们 Base URL 指向你自己开启 CORS 的网关。
-- 如果某个 Provider 禁止浏览器直连，唯一办法是自建一个小代理；本分支刻意不内置代理。
+除了环境变量，也可以在网页 **设置 → API Key / Endpoint** 里修改当前浏览器的配置。浏览器里保存的设置优先级高于环境变量默认值。
 
 ## 开发说明
 

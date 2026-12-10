@@ -6,29 +6,64 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { loadRuntimeConfig } from "@/app/config/runtime";
+import { useAccessStore, useAppConfig } from "@/app/store";
 
 const STORAGE_KEY = "nextchat-page-auth";
-const PASSWORD = process.env.NEXT_PUBLIC_PAGE_PASSWORD || "";
 
 export function PasswordGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
+  const [password, setPassword] = useState("");
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    try {
-      setAuthed(sessionStorage.getItem(STORAGE_KEY) === "1");
-    } catch {
-      // ignore storage errors
-    }
-    setReady(true);
+    let alive = true;
+
+    loadRuntimeConfig().then((config) => {
+      if (!alive) return;
+
+      if (config.openaiUrl || config.openaiApiKey) {
+        useAccessStore.setState((state) => ({
+          openaiUrl: config.openaiUrl || state.openaiUrl,
+          openaiApiKey: config.openaiApiKey || state.openaiApiKey,
+        }));
+      }
+
+      if (config.defaultModel) {
+        useAccessStore.setState({ defaultModel: config.defaultModel });
+        useAppConfig.setState((state) => ({
+          modelConfig: {
+            ...state.modelConfig,
+            model: config.defaultModel as any,
+            providerName: "OpenAI" as any,
+          },
+        }));
+      }
+
+      setPassword(
+        config.pagePassword || process.env.NEXT_PUBLIC_PAGE_PASSWORD || "",
+      );
+
+      try {
+        setAuthed(sessionStorage.getItem(STORAGE_KEY) === "1");
+      } catch {
+        // ignore storage errors
+      }
+
+      setReady(true);
+    });
+
+    return () => {
+      alive = false;
+    };
   }, []);
 
   if (!ready) return null;
   if (authed) return <>{children}</>;
 
-  if (!PASSWORD) {
+  if (!password) {
     return (
       <div
         style={{
@@ -41,14 +76,14 @@ export function PasswordGate({ children }: { children: ReactNode }) {
           color: "#d93025",
         }}
       >
-        未配置访问密码，请设置 NEXT_PUBLIC_PAGE_PASSWORD
+        未配置访问密码，请设置 CODE 环境变量
       </div>
     );
   }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (value === PASSWORD) {
+    if (value === password) {
       try {
         sessionStorage.setItem(STORAGE_KEY, "1");
       } catch {
