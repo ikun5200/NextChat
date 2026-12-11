@@ -1,6 +1,13 @@
 services:
   nextchat:
-    build: .
+    image: ghcr.io/ikun5200/nextchat:latest
+    container_name: nextchat
     ports:
-      - "3000:80"
+      - "31234:3000"
+    environment:
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      CODE: ${CODE}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-cn:deepseek-v4.1-flash}
+      SESSION_SECRET: ${SESSION_SECRET:-}
     restart: unless-stopped

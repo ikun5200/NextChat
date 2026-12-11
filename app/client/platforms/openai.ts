@@ -2,7 +2,6 @@
 // azure and openai, using same models. so using same LLMApi.
 import {
   OPENAI_BASE_URL,
-  DEFAULT_MODELS,
   OpenaiPath,
   Azure,
   REQUEST_TIMEOUT_MS,
@@ -36,11 +35,11 @@ import {
 import Locale from "../../locales";
 import {
   getMessageTextContent,
-  isVisionModel,
   isDalle3 as _isDalle3,
   getTimeoutMSByModel,
 } from "@/app/utils";
 import { fetch } from "@/app/utils/stream";
+import { buildThinkingPayload } from "@/app/utils/thinking";
 
 export interface OpenAIListModelResponse {
   object: string;
@@ -64,6 +63,12 @@ export interface RequestPayload {
   top_p: number;
   max_tokens?: number;
   max_completion_tokens?: number;
+  reasoning_effort?: string;
+  thinking?: Record<string, any>;
+  output_config?: Record<string, any>;
+  thinkingConfig?: Record<string, any>;
+  enable_thinking?: boolean;
+  chat_template_kwargs?: Record<string, any>;
 }
 
 export interface DalleRequestPayload {
@@ -77,7 +82,7 @@ export interface DalleRequestPayload {
 }
 
 export class ChatGPTApi implements LLMApi {
-  private disableListModels = true;
+  private disableListModels = false;
 
   path(path: string): string {
     const accessStore = useAccessStore.getState();
@@ -107,7 +112,13 @@ export class ChatGPTApi implements LLMApi {
     if (baseUrl.endsWith("/")) {
       baseUrl = baseUrl.slice(0, baseUrl.length - 1);
     }
-    if (!baseUrl.startsWith("http") && !isAzure) {
+    // The light backend uses a relative proxy URL such as /api/openai. Only
+    // add a scheme when the user explicitly configured a bare hostname.
+    if (
+      !baseUrl.startsWith("http") &&
+      !baseUrl.startsWith("/") &&
+      !isAzure
+    ) {
       baseUrl = "https://" + baseUrl;
     }
 
@@ -212,12 +223,13 @@ export class ChatGPTApi implements LLMApi {
         style: options.config?.style ?? "vivid",
       };
     } else {
-      const visionModel = isVisionModel(options.config.model);
+      // Uploads are enabled for every model. The server-side proxy forwards
+      // multimodal content as-is, so a model that supports images can use
+      // them directly and text-only models can still receive the text parts.
+      const visionModel = true;
       const messages: ChatOptions["messages"] = [];
       for (const v of options.messages) {
-        const content = visionModel
-          ? await preProcessImageContent(v.content)
-          : getMessageTextContent(v);
+        const content = await preProcessImageContent(v.content);
         if (!(isO1OrO3 && v.role === "system"))
           messages.push({ role: v.role, content });
       }
@@ -259,6 +271,14 @@ export class ChatGPTApi implements LLMApi {
       if (visionModel && !isO1OrO3 && ! isGpt5) {
         requestPayload["max_tokens"] = Math.max(modelConfig.max_tokens, 4000);
       }
+
+      Object.assign(
+        requestPayload,
+        buildThinkingPayload(
+          modelConfig.thinkingMode,
+          modelConfig.thinkingLevel,
+        ),
+      );
     }
 
     console.log("[Request] openai payload: ", requestPayload);
@@ -485,40 +505,71 @@ export class ChatGPTApi implements LLMApi {
   }
 
   async models(): Promise<LLMModel[]> {
-    if (this.disableListModels) {
-      return DEFAULT_MODELS.slice();
-    }
-
-    const res = await fetch(this.path(OpenaiPath.ListModelPath), {
-      method: "GET",
-      headers: {
-        ...getHeaders(),
-      },
-    });
-
-    const resJson = (await res.json()) as OpenAIListModelResponse;
-    const chatModels = resJson.data?.filter(
-      (m) => m.id.startsWith("gpt-") || m.id.startsWith("chatgpt-"),
-    );
-    console.log("[Models]", chatModels);
-
-    if (!chatModels) {
-      return [];
-    }
-
-    //由于目前 OpenAI 的 disableListModels 默认为 true，所以当前实际不会运行到这场
-    let seq = 1000; //同 Constant.ts 中的排序保持一致
-    return chatModels.map((m) => ({
-      name: m.id,
+    const defaultModel = useAccessStore.getState().defaultModel;
+    const defaultModelEntry: LLMModel = {
+      name: defaultModel,
+      displayName: defaultModel,
       available: true,
-      sorted: seq++,
+      sorted: 0,
+      isDefault: true,
       provider: {
         id: "openai",
         providerName: "OpenAI",
         providerType: "openai",
         sorted: 1,
       },
-    }));
+    };
+
+    if (this.disableListModels) {
+      return defaultModel ? [defaultModelEntry] : [];
+    }
+
+    try {
+      const res = await fetch(this.path(OpenaiPath.ListModelPath), {
+        method: "GET",
+        headers: {
+          ...getHeaders(),
+        },
+      });
+
+      if (!res.ok) {
+        throw new Error(`model list request failed with ${res.status}`);
+      }
+
+      const resJson = (await res.json()) as OpenAIListModelResponse;
+      const seen = new Set<string>();
+      const models: LLMModel[] = (resJson.data ?? [])
+        .map((model) => model?.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+        .filter((id) => {
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+        .map((id, index) => ({
+          name: id,
+          displayName: id,
+          available: true,
+          sorted: index + 1,
+          isDefault: id === defaultModel,
+          provider: {
+            id: "openai",
+            providerName: "OpenAI",
+            providerType: "openai",
+            sorted: 1,
+          },
+        }));
+
+      if (defaultModel && !models.some((model) => model.name === defaultModel)) {
+        models.unshift(defaultModelEntry);
+      }
+
+      console.log("[Models]", models.map((model) => model.name));
+      return models;
+    } catch (error) {
+      console.error("[Models] failed to load upstream model list", error);
+      return defaultModel ? [defaultModelEntry] : [];
+    }
   }
 }
 export { OpenaiPath };

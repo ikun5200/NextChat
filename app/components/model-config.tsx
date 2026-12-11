@@ -4,6 +4,7 @@ import { ModalConfigValidator, ModelConfig } from "../store";
 import Locale from "../locales";
 import { InputRange } from "./input-range";
 import { ListItem, Select } from "./ui-lib";
+import { ThinkingControl } from "./thinking-control";
 import { useAllModels } from "../utils/hooks";
 import { groupBy } from "lodash-es";
 import styles from "./model-config.module.scss";
@@ -48,6 +49,22 @@ export function ModelConfigList(props: {
             </optgroup>
           ))}
         </Select>
+      </ListItem>
+      <ListItem
+        vertical
+        title={Locale.Settings.Thinking.Title}
+        subTitle={Locale.Settings.Thinking.SubTitle}
+      >
+        <ThinkingControl
+          mode={props.modelConfig.thinkingMode ?? "auto"}
+          level={props.modelConfig.thinkingLevel ?? 3}
+          onChange={(mode, level) =>
+            props.updateConfig((config) => {
+              config.thinkingMode = mode;
+              config.thinkingLevel = level;
+            })
+          }
+        />
       </ListItem>
       <ListItem
         title={Locale.Settings.Temperature.Title}

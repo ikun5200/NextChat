@@ -31,6 +31,7 @@ import ConfirmIcon from "../icons/confirm.svg";
 import CloseIcon from "../icons/close.svg";
 import CancelIcon from "../icons/cancel.svg";
 import ImageIcon from "../icons/image.svg";
+import UploadIcon from "../icons/upload.svg";
 
 import LightIcon from "../icons/light.svg";
 import DarkIcon from "../icons/dark.svg";
@@ -61,7 +62,6 @@ import {
   getMessageImages,
   getMessageTextContent,
   isDalle3,
-  isVisionModel,
   safeLocalStorage,
   getModelSizes,
   supportsCustomSize,
@@ -111,6 +111,50 @@ import { getModelProvider } from "../utils/model";
 import clsx from "clsx";
 
 const localStorage = safeLocalStorage();
+
+type AttachedTextFile = {
+  name: string;
+  size: number;
+  content: string;
+};
+
+const MAX_ATTACH_FILES = 5;
+const MAX_ATTACH_FILE_SIZE = 2 * 1024 * 1024;
+const MAX_ATTACH_TEXT_LENGTH = 200_000;
+const TEXT_FILE_EXTENSION_REGEX =
+  /\.(txt|text|md|markdown|mdx|json|jsonc|json5|csv|tsv|log|xml|yaml|yml|html?|xhtml|css|scss|sass|less|js|jsx|mjs|cjs|ts|tsx|vue|svelte|py|java|c|cc|cpp|h|hpp|cs|go|rs|rb|php|swift|kt|kts|scala|sh|bash|zsh|fish|sql|ini|cfg|conf|toml|env|properties|gradle|dockerfile|makefile|gitignore|editorconfig|tex|r|m|lua|pl|dart|ex|exs|erl|hrl|clj|cljs|fs|fsx|vb|asm|s)$/i;
+
+function isTextLikeFile(file: File) {
+  const type = file.type.toLowerCase();
+  if (
+    type.startsWith("text/") ||
+    type === "application/json" ||
+    type === "application/xml" ||
+    type === "application/javascript" ||
+    type === "application/x-javascript" ||
+    type === "application/x-yaml" ||
+    type === "application/yaml"
+  ) {
+    return true;
+  }
+
+  const name = file.name.toLowerCase();
+  if (
+    ["dockerfile", "makefile", "readme", "license", "procfile", "gemfile"].some(
+      (special) => name === special || name.startsWith(`${special}.`),
+    )
+  ) {
+    return true;
+  }
+
+  return TEXT_FILE_EXTENSION_REGEX.test(file.name);
+}
+
+function formatFileSize(size: number) {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
 
 const Markdown = dynamic(async () => (await import("./markdown")).Markdown, {
   loading: () => <LoadingIcon />,
@@ -447,8 +491,7 @@ function useScrollToBottom(
 
 export function ChatActions(props: {
   uploadImage: () => void;
-  setAttachImages: (images: string[]) => void;
-  setUploading: (uploading: boolean) => void;
+  uploadFile: () => void;
   showPromptModal: () => void;
   scrollToBottom: () => void;
   showPromptHints: () => void;
@@ -505,7 +548,6 @@ export function ChatActions(props: {
     return model?.displayName ?? "";
   }, [models, currentModel, currentProviderName]);
   const [showModelSelector, setShowModelSelector] = useState(false);
-  const [showUploadImage, setShowUploadImage] = useState(false);
 
   const [showSizeSelector, setShowSizeSelector] = useState(false);
   const [showQualitySelector, setShowQualitySelector] = useState(false);
@@ -521,16 +563,13 @@ export function ChatActions(props: {
   const isMobileScreen = useMobileScreen();
 
   useEffect(() => {
-    const show = isVisionModel(currentModel);
-    setShowUploadImage(show);
-    if (!show) {
-      props.setAttachImages([]);
-      props.setUploading(false);
-    }
-
     // if current model is not available
     // switch to first available model
-    const isUnavailableModel = !models.some((m) => m.name === currentModel);
+    const isUnavailableModel = !models.some(
+      (m) =>
+        m.name === currentModel &&
+        m.provider?.providerName === currentProviderName,
+    );
     if (isUnavailableModel && models.length > 0) {
       // show next model to default model if exist
       let nextModel = models.find((model) => model.isDefault) || models[0];
@@ -545,7 +584,7 @@ export function ChatActions(props: {
           : nextModel.name,
       );
     }
-  }, [chatStore, currentModel, models, session]);
+  }, [chatStore, currentModel, currentProviderName, models, session]);
 
   return (
     <div className={styles["chat-input-actions"]}>
@@ -572,13 +611,16 @@ export function ChatActions(props: {
           />
         )}
 
-        {showUploadImage && (
-          <ChatAction
-            onClick={props.uploadImage}
-            text={Locale.Chat.InputActions.UploadImage}
-            icon={props.uploading ? <LoadingButtonIcon /> : <ImageIcon />}
-          />
-        )}
+        <ChatAction
+          onClick={props.uploadImage}
+          text={Locale.Chat.InputActions.UploadImage}
+          icon={props.uploading ? <LoadingButtonIcon /> : <ImageIcon />}
+        />
+        <ChatAction
+          onClick={props.uploadFile}
+          text={Locale.Chat.InputActions.UploadFile}
+          icon={<UploadIcon />}
+        />
         <ChatAction
           onClick={nextTheme}
           text={Locale.Chat.InputActions.Theme[theme]}
@@ -941,6 +983,7 @@ function _Chat() {
   const isMobileScreen = useMobileScreen();
   const navigate = useNavigate();
   const [attachImages, setAttachImages] = useState<string[]>([]);
+  const [attachFiles, setAttachFiles] = useState<AttachedTextFile[]>([]);
   const [uploading, setUploading] = useState(false);
 
   // prompt hints
@@ -1012,19 +1055,32 @@ function _Chat() {
   };
 
   const doSubmit = (userInput: string) => {
-    if (userInput.trim() === "" && isEmpty(attachImages)) return;
-    const matchCommand = chatCommands.match(userInput);
-    if (matchCommand.matched) {
-      setUserInput("");
-      setPromptHints([]);
-      matchCommand.invoke();
-      return;
+    const fileContext = attachFiles
+      .map(
+        (file) =>
+          `\n\n--- 文件：${file.name} ---\n${file.content}\n--- 文件结束 ---`,
+      )
+      .join("");
+    const finalInput = userInput + fileContext;
+
+    if (finalInput.trim() === "" && isEmpty(attachImages)) return;
+
+    if (attachFiles.length === 0) {
+      const matchCommand = chatCommands.match(userInput);
+      if (matchCommand.matched) {
+        setUserInput("");
+        setPromptHints([]);
+        matchCommand.invoke();
+        return;
+      }
     }
+
     setIsLoading(true);
     chatStore
-      .onUserInput(userInput, attachImages)
+      .onUserInput(finalInput, attachImages)
       .then(() => setIsLoading(false));
     setAttachImages([]);
+    setAttachFiles([]);
     chatStore.setLastInput(userInput);
     setUserInput("");
     setPromptHints([]);
@@ -1364,10 +1420,6 @@ function _Chat() {
 
   const handlePaste = useCallback(
     async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-      const currentModel = chatStore.currentSession().mask.modelConfig.model;
-      if (!isVisionModel(currentModel)) {
-        return;
-      }
       const items = (event.clipboardData || (window as any).clipboardData).items;
       for (const item of items) {
         if (item.kind === "file" && item.type.startsWith("image/")) {
@@ -1402,7 +1454,7 @@ function _Chat() {
         }
       }
     },
-    [attachImages, chatStore],
+    [attachImages],
   );
 
   async function uploadImage() {
@@ -1448,6 +1500,78 @@ function _Chat() {
       images.splice(3, imagesLength - 3);
     }
     setAttachImages(images);
+  }
+
+  async function uploadFile() {
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.multiple = true;
+    fileInput.accept =
+      "text/*,application/json,application/xml,application/javascript,.md,.mdx,.txt,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.css,.scss,.less,.js,.jsx,.ts,.tsx,.vue,.svelte,.py,.java,.c,.cpp,.h,.go,.rs,.sh,.sql,.toml,.ini,.conf,.log";
+    fileInput.onchange = async (event: any) => {
+      const selected = Array.from(event.target.files ?? []) as File[];
+      const next = [...attachFiles];
+      let totalLength = next.reduce(
+        (sum, file) => sum + file.content.length,
+        0,
+      );
+
+      for (const file of selected) {
+        if (next.length >= MAX_ATTACH_FILES) {
+          showToast(`最多附加 ${MAX_ATTACH_FILES} 个文件`);
+          break;
+        }
+
+        if (file.size > MAX_ATTACH_FILE_SIZE) {
+          showToast(`文件 ${file.name} 超过 2MB，已跳过`);
+          continue;
+        }
+
+        if (!isTextLikeFile(file)) {
+          showToast(`暂不支持二进制文件：${file.name}`);
+          continue;
+        }
+
+        if (
+          next.some(
+            (item) => item.name === file.name && item.size === file.size,
+          )
+        ) {
+          showToast(`文件 ${file.name} 已附加`);
+          continue;
+        }
+
+        let content = "";
+        try {
+          content = await file.text();
+        } catch {
+          showToast(`读取文件失败：${file.name}`);
+          continue;
+        }
+
+        if (!content.trim()) {
+          showToast(`文件 ${file.name} 没有可读取的文本`);
+          continue;
+        }
+
+        const remaining = MAX_ATTACH_TEXT_LENGTH - totalLength;
+        if (remaining <= 0) {
+          showToast("附加文本总长度已达上限");
+          break;
+        }
+
+        if (content.length > remaining) {
+          content = content.slice(0, remaining) + "\n\n[文件内容已截断]";
+          showToast(`文件 ${file.name} 过长，已截断`);
+        }
+
+        next.push({ name: file.name, size: file.size, content });
+        totalLength += content.length;
+      }
+
+      setAttachFiles(next);
+    };
+    fileInput.click();
   }
 
   // 快捷键 shortcut keys
@@ -1867,8 +1991,7 @@ function _Chat() {
 
               <ChatActions
                 uploadImage={uploadImage}
-                setAttachImages={setAttachImages}
-                setUploading={setUploading}
+                uploadFile={uploadFile}
                 showPromptModal={() => setShowPromptModal(true)}
                 scrollToBottom={scrollToBottom}
                 hitBottom={hitBottom}
@@ -1890,7 +2013,7 @@ function _Chat() {
               <label
                 className={clsx(styles["chat-input-panel-inner"], {
                   [styles["chat-input-panel-inner-attach"]]:
-                    attachImages.length !== 0,
+                    attachImages.length !== 0 || attachFiles.length !== 0,
                 })}
                 htmlFor="chat-input"
               >
@@ -1912,27 +2035,68 @@ function _Chat() {
                     fontFamily: config.fontFamily,
                   }}
                 />
-                {attachImages.length != 0 && (
-                  <div className={styles["attach-images"]}>
-                    {attachImages.map((image, index) => {
-                      return (
-                        <div
-                          key={index}
-                          className={styles["attach-image"]}
-                          style={{ backgroundImage: `url("${image}")` }}
-                        >
-                          <div className={styles["attach-image-mask"]}>
-                            <DeleteImageButton
-                              deleteImage={() => {
-                                setAttachImages(
-                                  attachImages.filter((_, i) => i !== index),
+                {(attachImages.length !== 0 || attachFiles.length !== 0) && (
+                  <div className={styles["attach-preview"]}>
+                    {attachImages.length !== 0 && (
+                      <div className={styles["attach-images"]}>
+                        {attachImages.map((image, index) => {
+                          return (
+                            <div
+                              key={index}
+                              className={styles["attach-image"]}
+                              style={{ backgroundImage: `url("${image}")` }}
+                            >
+                              <div className={styles["attach-image-mask"]}>
+                                <DeleteImageButton
+                                  deleteImage={() => {
+                                    setAttachImages(
+                                      attachImages.filter(
+                                        (_, i) => i !== index,
+                                      ),
+                                    );
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {attachFiles.length !== 0 && (
+                      <div className={styles["attach-files"]}>
+                        {attachFiles.map((file, index) => (
+                          <div
+                            key={`${file.name}-${file.size}-${index}`}
+                            className={styles["attach-file"]}
+                            title={file.name}
+                          >
+                            <UploadIcon />
+                            <div className={styles["attach-file-info"]}>
+                              <span className={styles["attach-file-name"]}>
+                                {file.name}
+                              </span>
+                              <span className={styles["attach-file-size"]}>
+                                {formatFileSize(file.size)}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className={styles["attach-file-remove"]}
+                              aria-label={`移除 ${file.name}`}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setAttachFiles(
+                                  attachFiles.filter((_, i) => i !== index),
                                 );
                               }}
-                            />
+                            >
+                              <CloseIcon />
+                            </button>
                           </div>
-                        </div>
-                      );
-                    })}
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
                 <IconButton

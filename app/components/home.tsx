@@ -24,6 +24,7 @@ import {
 } from "react-router-dom";
 import { SideBar } from "./sidebar";
 import { useAppConfig } from "../store/config";
+import { useAccessStore } from "../store/access";
 import { getClientConfig } from "../config/client";
 import { type ClientApi, getClientApi } from "../client/api";
 import clsx from "clsx";
@@ -163,14 +164,27 @@ function Screen() {
 }
 
 export function useLoadData() {
-  const config = useAppConfig();
-
-  const api: ClientApi = getClientApi(config.modelConfig.providerName);
-
   useEffect(() => {
     (async () => {
+      try {
+        const response = await fetch("/api/config", { cache: "no-store" });
+        if (response.ok) {
+          const runtimeConfig = await response.json();
+          if (runtimeConfig?.defaultModel) {
+            useAccessStore.setState({
+              defaultModel: runtimeConfig.defaultModel,
+            });
+          }
+        }
+      } catch (error) {
+        console.error("[Config] failed to load runtime config", error);
+      }
+
+      const api: ClientApi = getClientApi(
+        useAppConfig.getState().modelConfig.providerName,
+      );
       const models = await api.llm.models();
-      config.mergeModels(models);
+      useAppConfig.getState().mergeModels(models);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

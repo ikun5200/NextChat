@@ -60,6 +60,7 @@ const cn = {
       Clear: "清除聊天",
       Settings: "对话设置",
       UploadImage: "上传图片",
+      UploadFile: "上传文件",
     },
     Rename: "重命名对话",
     Typing: "正在输入…",
@@ -524,6 +525,11 @@ const cn = {
     },
 
     Model: "模型 (model)",
+    Thinking: {
+      Title: "思考控制",
+      SubTitle:
+        "拖动粒子滑块调节思考强度，并选择与当前模型匹配的思考程序；自动模式不发送思考参数。",
+    },
     CompressModel: {
       Title: "对话摘要模型",
       SubTitle: "用于压缩历史记录、生成对话标题的模型",

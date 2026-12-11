@@ -95,6 +95,10 @@ export const useMaskStore = createPersistStore(
             modelConfig: {
               ...config.modelConfig,
               ...m.modelConfig,
+              // Single upstream: built-in masks must use the current model
+              // instead of their legacy OpenAI model names.
+              model: config.modelConfig.model,
+              providerName: config.modelConfig.providerName,
             },
           }) as Mask,
       );

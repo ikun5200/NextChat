@@ -2,7 +2,6 @@ import {
   GoogleSafetySettingsThreshold,
   ServiceProvider,
   StoreKey,
-  OPENAI_BASE_URL,
   ANTHROPIC_BASE_URL,
   GEMINI_BASE_URL,
   BAIDU_BASE_URL,
@@ -20,12 +19,11 @@ import {
 import { createPersistStore } from "../utils/store";
 import { ensure } from "../utils/clone";
 
-const DEFAULT_OPENAI_URL =
-  process.env.NEXT_PUBLIC_OPENAI_BASE_URL || OPENAI_BASE_URL;
-const DEFAULT_OPENAI_API_KEY =
-  process.env.NEXT_PUBLIC_OPENAI_API_KEY || "";
-const DEFAULT_MODEL =
-  process.env.NEXT_PUBLIC_DEFAULT_MODEL || "cn:deepseek-v4.1-flash";
+// The browser never receives the upstream URL or key. All OpenAI-compatible
+// requests go through the server-side proxy at /api/openai.
+const DEFAULT_OPENAI_URL = "/api/openai";
+const DEFAULT_OPENAI_API_KEY = "";
+const DEFAULT_MODEL = "cn:deepseek-v4.1-flash";
 
 const DEFAULT_ACCESS_STATE = {
   useCustomConfig: true,
@@ -100,7 +98,7 @@ const DEFAULT_ACCESS_STATE = {
   ai302ApiKey: "",
 
   // model list controls (formerly server-provided)
-  hideUserApiKey: false,
+  hideUserApiKey: true,
   hideBalanceQuery: false,
   disableGPT4: false,
   disableFastLink: false,
@@ -118,7 +116,9 @@ export const useAccessStore = createPersistStore(
     },
 
     isValidOpenAI() {
-      return ensure(get(), ["openaiApiKey"]);
+      // The API key lives on the server, so the browser-side config is always
+      // considered valid once the session cookie has been accepted.
+      return true;
     },
 
     isValidAzure() {
@@ -171,15 +171,15 @@ export const useAccessStore = createPersistStore(
       return ensure(get(), ["siliconflowApiKey"]);
     },
 
-    // The static build has no access-code gate; API keys are checked by the
-    // providers themselves. Keep this helper so callers don't need branching.
+    // The server session is the source of truth for access control; the
+    // browser-side API key no longer exists.
     isAuthorized() {
       return true;
     },
   }),
   {
     name: StoreKey.Access,
-    version: 3,
+    version: 4,
     migrate(persistedState, version) {
       const state = persistedState as Record<string, any>;
 
@@ -206,6 +206,19 @@ export const useAccessStore = createPersistStore(
         if (state.provider === "Stability") {
           state.provider = ServiceProvider.OpenAI;
         }
+      }
+
+      if (version < 4) {
+        // Light-backend migration: the upstream URL/key moved to server-side
+        // environment variables and must never be persisted in the browser.
+        state.useCustomConfig = true;
+        state.provider = ServiceProvider.OpenAI;
+        state.openaiUrl = DEFAULT_OPENAI_URL;
+        state.openaiApiKey = "";
+        state.hideUserApiKey = true;
+        state.customModels = "";
+        state.visionModels = "";
+        state.defaultModel = DEFAULT_MODEL;
       }
 
       return state as any;

@@ -8,6 +8,7 @@
     "mask:watch": "npx watch \"yarn mask\" app/masks",
     "dev": "concurrently -r \"yarn run mask:watch\" \"next dev\"",
     "build": "yarn mask && next build",
+    "start": "next start",
     "serve": "serve out",
     "lint": "next lint",
     "test": "node --no-warnings --experimental-vm-modules $(yarn bin jest) --watch",

@@ -9,6 +9,7 @@ import {
   ServiceProvider,
 } from "../constant";
 import { createPersistStore } from "../utils/store";
+import { useAccessStore } from "./access";
 
 export type ModelType = (typeof DEFAULT_MODELS)[number]["name"];
 
@@ -25,6 +26,17 @@ export enum Theme {
   Dark = "dark",
   Light = "light",
 }
+
+export type ThinkingMode =
+  | "auto"
+  | "openai"
+  | "deepseek"
+  | "anthropic"
+  | "anthropic-budget"
+  | "gemini"
+  | "gemini-budget"
+  | "qwen"
+  | "compat";
 
 const config = getClientConfig();
 
@@ -49,11 +61,10 @@ export const DEFAULT_CONFIG = {
   hideBuiltinMasks: false, // dont add builtin masks
 
   customModels: "",
-  models: DEFAULT_MODELS as any as LLMModel[],
+  models: [] as LLMModel[],
 
   modelConfig: {
-    model: (process.env.NEXT_PUBLIC_DEFAULT_MODEL ||
-      "cn:deepseek-v4.1-flash") as ModelType,
+    model: "cn:deepseek-v4.1-flash" as ModelType,
     providerName: "OpenAI" as ServiceProvider,
     temperature: 0.5,
     top_p: 1,
@@ -70,6 +81,9 @@ export const DEFAULT_CONFIG = {
     size: "1024x1024" as ModelSize,
     quality: "standard" as DalleQuality,
     style: "vivid" as DalleStyle,
+    // 0 = off, 1 = minimal, 2 = low, 3 = medium, 4 = high, 5 = xhigh, 6 = max
+    thinkingLevel: 3,
+    thinkingMode: "auto" as ThinkingMode,
   },
 };
 
@@ -123,42 +137,54 @@ export const useAppConfig = createPersistStore(
         return;
       }
 
-      const oldModels = get().models;
-      const modelMap: Record<string, LLMModel> = {};
+      const defaultModel = useAccessStore.getState().defaultModel;
+      const seen = new Set<string>();
+      const models = newModels
+        .filter((model) => !!model?.name)
+        .filter((model) => {
+          const key = `${model.name}@${model?.provider?.id ?? ""}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((model, index) => ({
+          ...model,
+          available: true,
+          sorted: index,
+          isDefault: model.name === defaultModel,
+        }));
 
-      for (const model of oldModels) {
-        model.available = false;
-        modelMap[`${model.name}@${model?.provider?.id}`] = model;
+      if (defaultModel && !models.some((model) => model.name === defaultModel)) {
+        models.unshift({
+          name: defaultModel,
+          displayName: defaultModel,
+          available: true,
+          sorted: -1,
+          isDefault: true,
+          provider: {
+            id: "openai",
+            providerName: "OpenAI",
+            providerType: "openai",
+            sorted: 1,
+          },
+        });
       }
 
-      for (const model of newModels) {
-        model.available = true;
-        modelMap[`${model.name}@${model?.provider?.id}`] = model;
-      }
-
-      set(() => ({
-        models: Object.values(modelMap),
-      }));
+      set(() => ({ models }));
     },
 
     allModels() {},
   }),
   {
     name: StoreKey.Config,
-    version: 4.2,
+    version: 5.0,
 
     merge(persistedState, currentState) {
       const state = persistedState as ChatConfig | undefined;
       if (!state) return { ...currentState };
-      const models = currentState.models.slice();
-      state.models.forEach((pModel) => {
-        const idx = models.findIndex(
-          (v) => v.name === pModel.name && v.provider === pModel.provider,
-        );
-        if (idx !== -1) models[idx] = pModel;
-        else models.push(pModel);
-      });
-      return { ...currentState, ...state, models: models };
+      // The model list is always supplied by the server at runtime. Never
+      // resurrect the old built-in list from localStorage.
+      return { ...currentState, ...state, models: [] };
     },
 
     migrate(persistedState, version) {
@@ -209,6 +235,17 @@ export const useAppConfig = createPersistStore(
         delete (state as any).ttsConfig;
         delete (state as any).realtimeConfig;
         delete (state as any).enableArtifacts;
+      }
+
+      if (version < 5) {
+        state.models = [];
+        state.customModels = "";
+        state.modelConfig.model = "cn:deepseek-v4.1-flash";
+        state.modelConfig.providerName = ServiceProvider.OpenAI;
+        state.modelConfig.compressModel = "";
+        state.modelConfig.compressProviderName = "";
+        state.modelConfig.thinkingMode = "auto";
+        state.modelConfig.thinkingLevel = 3;
       }
 
       return state as any;

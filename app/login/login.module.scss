@@ -1,0 +1,362 @@
+.page {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  box-sizing: border-box;
+  background: var(--gray);
+  isolation: isolate;
+}
+
+.orbOne,
+.orbTwo {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: -2;
+}
+
+.orbOne {
+  width: min(52vw, 620px);
+  height: min(52vw, 620px);
+  left: -12vw;
+  top: -18vh;
+  background: radial-gradient(
+    circle at 35% 35%,
+    rgba(29, 147, 171, 0.28),
+    rgba(29, 147, 171, 0) 68%
+  );
+  animation: drift 18s ease-in-out infinite alternate;
+}
+
+.orbTwo {
+  width: min(46vw, 520px);
+  height: min(46vw, 520px);
+  right: -10vw;
+  bottom: -16vh;
+  background: radial-gradient(
+    circle at 60% 40%,
+    rgba(80, 210, 230, 0.22),
+    rgba(80, 210, 230, 0) 70%
+  );
+  animation: drift 22s ease-in-out infinite alternate-reverse;
+}
+
+.grid {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: linear-gradient(
+      to right,
+      rgba(127, 127, 127, 0.08) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(127, 127, 127, 0.08) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(circle at center, black 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(
+    circle at center,
+    black 0%,
+    transparent 72%
+  );
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  padding: 38px 36px 30px;
+  box-sizing: border-box;
+  border-radius: 26px;
+  border: var(--border-in-light);
+  background: var(--white);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.45) inset;
+  animation: cardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #eef9fc 0%, #ffffff 100%);
+  border: 1px solid rgba(29, 147, 171, 0.16);
+  box-shadow: 0 10px 24px rgba(29, 147, 171, 0.16);
+
+  svg {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  color: var(--black);
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--black);
+  opacity: 0.55;
+}
+
+.divider {
+  height: 1px;
+  margin: 26px 0 24px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--bar-color) 18%,
+    var(--bar-color) 82%,
+    transparent
+  );
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--black);
+  opacity: 0.72;
+}
+
+.inputWrap {
+  display: flex;
+  align-items: center;
+  border: var(--border-in-light);
+  border-radius: 13px;
+  background: var(--gray);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease,
+    background-color 0.2s ease;
+
+  &:focus-within {
+    border-color: var(--primary);
+    background: var(--white);
+    box-shadow: 0 0 0 4px rgba(29, 147, 171, 0.12);
+  }
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 4px 0 15px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--black);
+  font-size: 15px;
+  text-align: left;
+
+  &::placeholder {
+    color: var(--black);
+    opacity: 0.35;
+  }
+}
+
+.eyeButton {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: var(--black);
+  opacity: 0.5;
+  cursor: pointer;
+  border-radius: 10px;
+
+  &:hover {
+    opacity: 0.9;
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 48, 37, 0.18);
+  background: rgba(217, 48, 37, 0.08);
+  color: #d93025;
+  font-size: 12px;
+  line-height: 1.5;
+  animation: shake 0.32s ease;
+}
+
+.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  margin-top: 4px;
+  border: none;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #1d93ab 0%, #12839a 100%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  box-shadow: 0 12px 26px rgba(29, 147, 171, 0.28);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 16px 32px rgba(29, 147, 171, 0.34);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.72;
+  }
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: spin 0.7s linear infinite;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 22px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--black);
+  opacity: 0.45;
+  text-align: center;
+}
+
+.lockDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 4px rgba(29, 147, 171, 0.12);
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4vw, 5vh, 0) scale(1.08);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+@media only screen and (max-width: 600px) {
+  .page {
+    align-items: flex-start;
+    padding: 10vh 16px 24px;
+  }
+
+  .card {
+    padding: 28px 22px 24px;
+    border-radius: 22px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+  }
+
+  .divider {
+    margin: 22px 0 20px;
+  }
+}
+
+@media only screen and (max-height: 620px) {
+  .page {
+    align-items: flex-start;
+    padding-top: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbOne,
+  .orbTwo,
+  .card,
+  .error {
+    animation: none;
+  }
+}

@@ -10,6 +10,7 @@ import EditIcon from "../icons/edit.svg";
 import EyeIcon from "../icons/eye.svg";
 import DownloadIcon from "../icons/download.svg";
 import UploadIcon from "../icons/upload.svg";
+import PowerIcon from "../icons/power.svg";
 import {
   Input,
   List,
@@ -1346,6 +1347,38 @@ export function Settings() {
               icon={<EditIcon />}
               text={Locale.Settings.Prompt.Edit}
               onClick={() => setShowPromptModal(true)}
+            />
+          </ListItem>
+        </List>
+
+        <List>
+          <ListItem
+            title="API 配置"
+            subTitle="接口地址与 API Key 由服务端环境变量管理，不会发送到浏览器。"
+          >
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: "var(--primary)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              服务端托管
+            </span>
+          </ListItem>
+          <ListItem
+            title="访问会话"
+            subTitle="当前浏览器已通过服务端密码验证，会话有效期为 7 天。"
+          >
+            <IconButton
+              icon={<PowerIcon />}
+              text="退出登录"
+              bordered
+              onClick={async () => {
+                await fetch("/api/logout", { method: "POST" });
+                window.location.href = "/login";
+              }}
             />
           </ListItem>
         </List>

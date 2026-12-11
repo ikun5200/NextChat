@@ -61,6 +61,7 @@ const en: LocaleType = {
       Clear: "Clear Context",
       Settings: "Settings",
       UploadImage: "Upload Images",
+      UploadFile: "Upload Files",
     },
     Rename: "Rename Chat",
     Typing: "Typing…",
@@ -528,6 +529,11 @@ const en: LocaleType = {
     },
 
     Model: "Model",
+    Thinking: {
+      Title: "Thinking Control",
+      SubTitle:
+        "Drag the particle slider to set thinking intensity and pick the program that matches your model. Auto sends no thinking parameters.",
+    },
     CompressModel: {
       Title: "Summary Model",
       SubTitle: "Model used to compress history and generate title",

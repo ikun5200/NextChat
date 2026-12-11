@@ -1,10 +1,27 @@
 @import "../styles/animation.scss";
 
-.attach-images {
+.attach-preview {
   position: absolute;
   left: 30px;
-  bottom: 32px;
+  right: 90px;
+  bottom: 30px;
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  max-height: 96px;
+  overflow-y: auto;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.attach-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .attach-image {
@@ -13,7 +30,6 @@
   height: 64px;
   border: rgba($color: #888, $alpha: 0.2) 1px solid;
   border-radius: 5px;
-  margin-right: 10px;
   background-size: cover;
   background-position: center;
   background-color: var(--white);
@@ -39,6 +55,79 @@
     border-radius: 5px;
     float: right;
     background-color: var(--white);
+  }
+}
+
+.attach-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attach-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  max-width: 230px;
+  padding: 0 6px 0 10px;
+  box-sizing: border-box;
+  border: var(--border-in-light);
+  border-radius: 9px;
+  background: var(--white);
+  box-shadow: var(--card-shadow);
+
+  > svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+    opacity: 0.55;
+  }
+}
+
+.attach-file-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.attach-file-name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--black);
+}
+
+.attach-file-size {
+  font-size: 10px;
+  color: var(--black);
+  opacity: 0.45;
+}
+
+.attach-file-remove {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--black);
+  cursor: pointer;
+  opacity: 0.5;
+
+  &:hover {
+    opacity: 1;
+    background: var(--hover-color);
+  }
+
+  svg {
+    width: 12px;
+    height: 12px;
   }
 }
 
@@ -632,7 +721,7 @@
 }
 
 .chat-input-panel-inner-attach {
-  padding-bottom: 80px;
+  padding-bottom: 120px;
 }
 
 .chat-input-panel-inner:has(.chat-input:focus) {
@@ -674,6 +763,25 @@
 
   .chat-input-send {
     bottom: 30px;
+  }
+
+  .attach-preview {
+    left: 16px;
+    right: 70px;
+    bottom: 26px;
+  }
+
+  .attach-image {
+    width: 56px;
+    height: 56px;
+  }
+
+  .attach-file {
+    max-width: 190px;
+  }
+
+  .attach-file-name {
+    max-width: 110px;
   }
 }
 

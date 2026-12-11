@@ -4,5 +4,9 @@ out
 .git
 .zcode
 .env
-.env*.local
+.env*
+!.env.example
 *.log
+coverage
+.vercel
+.DS_Store
